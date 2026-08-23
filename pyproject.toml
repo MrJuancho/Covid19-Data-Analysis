@@ -26,8 +26,12 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.165.10",
+    "import-linter>=2.13",
+    "mutmut>=3.0",
     "mypy>=2.3.1",
     "pandas-stubs>=3.0.5.260730",
+    "pandera>=0.32.1",
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",
     "ruff>=0.16.3",
@@ -53,3 +57,9 @@ select = ["E", "F", "I", "UP", "B"]
 addopts = "--cov=src --cov-fail-under=90"
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.mutmut]
+# Empezamos con UN módulo. Mutation testing es lento;
+# apuntar a todo src/ la primera vez es la forma de abandonarlo.
+paths_to_mutate = ["src/covid_analytics/cleaning/fechas.py"]
+tests_dir = ["tests/"]
