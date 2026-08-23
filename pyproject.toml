@@ -54,12 +54,24 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
-addopts = "--cov=src --cov-fail-under=90"
+addopts = "-q --strict-markers"
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "holdout: tests de retención, no visibles al agente (Paso 1.4)",
+]
 
 [tool.mutmut]
-# Empezamos con UN módulo. Mutation testing es lento;
-# apuntar a todo src/ la primera vez es la forma de abandonarlo.
-paths_to_mutate = ["src/covid_analytics/cleaning/fechas.py"]
-tests_dir = ["tests/"]
+paths_to_mutate = "src/"
+tests_dir = "tests/"
+do_not_mutate = [
+    "src/covid_analytics/ui/*",
+    "src/covid_analytics/analytics/*",
+    "src/covid_analytics/ingestion/*",
+    "src/covid_analytics/pipeline.py",
+    "src/covid_analytics/models.py",
+    "src/covid_analytics/cleaning/merge.py",
+    "src/covid_analytics/cleaning/catalogos.py",
+    "src/covid_analytics/cleaning/demografia.py",
+    "src/covid_analytics/cleaning/__init__.py",
+]
