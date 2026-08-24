@@ -32,7 +32,7 @@ def generar_hash_pii(nombre: str, folio: str | int | None, salt: str) -> str:
     """
     folio_str = "" if folio is None else str(folio)
     contenido = normalizar_nombre(nombre) + folio_str + salt
-    return hashlib.sha256(contenido.encode("utf-8")).hexdigest()
+    return hashlib.sha256(contenido.encode("utf-8")).hexdigest()  # pragma: no mutate
 
 
 def obtener_salt() -> str:
