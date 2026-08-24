@@ -1,0 +1,43 @@
+name: Guantelete
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  guantelete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Sincronizar entorno
+        run: uv sync
+
+      - name: Tipado estricto (mypy)
+        run: uv run mypy --strict src
+
+      - name: Linter y formato (ruff)
+        run: |
+          uv run ruff check src tests
+          uv run ruff format --check src tests
+
+      - name: Arquitectura por capas (import-linter, Paso 1.3)
+        run: uv run lint-imports
+
+      # Separados a propósito de tests/holdout (Paso 1.4): si un cambio
+      # pasa aquí pero falla el paso de retención de abajo, es señal de
+      # que se afinó a los tests visibles en vez de resolver el problema.
+      - name: Tests visibles (unit + integration + property)
+        run: uv run pytest tests/unit tests/integration tests/property --cov=src --cov-fail-under=90
+
+      - name: Tests de retención (hold-out, NO visibles para agentes de código)
+        id: holdout
+        run: uv run pytest tests/holdout
+
+      - name: Diagnóstico si el hold-out falla
+        if: failure() && steps.holdout.outcome == 'failure'
+        run: |
+          echo "::error::La suite visible pasó pero la de retención (tests/holdout) no. Esto normalmente significa que el cambio se afinó a los tests visibles en vez de resolver el problema real -- tests/holdout/ no es editable por agentes de código (ver AGENTS.md, .claudeignore, .antigravityignore). Revisa la lógica del cambio, no los tests de retención."

@@ -5,8 +5,11 @@
 img
 *.xlsx
 
-# Agent credentials/auth (spec-kit warning)
-.claude/
+# Agent credentials/auth (spec-kit warning). settings.json es la config
+# compartida del proyecto (hooks del hold-out, Paso 1.4) y sí se commitea;
+# settings.local.json y todo lo demás bajo .claude/ es personal/local.
+.claude/*
+!.claude/settings.json
 .gemini/
 
 # Python

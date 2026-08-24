@@ -40,6 +40,25 @@ contrato de import-linter (`type = "forbidden"`) lo hace explícito. Si un
 cambio en `quality/` empieza a importar de `analytics` o `ui`, es señal de
 que esa lógica no pertenece a `quality`, no de que el contrato está mal.
 
+## `tests/holdout/` es zona de retención — no editable, y a propósito
+
+`tests/holdout/` verifica invariantes de dominio y contratos públicos del
+artefacto final (Paso 1.4 del guantelete), no implementación. Un
+`PreToolUse` hook en `.claude/settings.json` bloquea `Edit`/`Write` sobre
+cualquier ruta que contenga `tests/holdout/` (también en `.claudeignore` y
+`.antigravityignore`, aunque el hook es la barrera real — esos dos archivos
+son preferencia, no bloqueo). Si una tarea parece requerir tocar ese
+directorio, la respuesta casi siempre es que el código de producción tiene
+un defecto, no que el test de retención esté mal — igual que
+`tests/property/test_pii_property.py` documenta con `xfail(strict=True)`
+en vez de silenciar. `uv run pytest` (sin filtrar rutas) sí ejecuta
+`tests/holdout/` localmente y tú puedes ver el resultado — el bloqueo es
+sobre editar/leer el contenido con herramientas de edición, no sobre ver si
+pasa o falla. En CI corre por separado
+(`.github/workflows/guantelete.yml`) de `tests/unit`+`tests/integration`+
+`tests/property`, precisamente para que un cambio que "afina" los tests
+visibles sin resolver el problema real siga siendo detectable.
+
 ## Antes de dar por terminado un cambio
 
 ```bash
