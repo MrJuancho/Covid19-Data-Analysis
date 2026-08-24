@@ -11,7 +11,9 @@ demografía inconsistente entre los dos registros de origen (ADR-0002).
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 import pandas as pd
 
@@ -131,3 +133,37 @@ def evaluar_gates(df_silver: pd.DataFrame) -> list[ResultadoGate]:
         for nombre, presupuesto in GOLD_GATES.items()
         if nombre in metricas
     ]
+
+
+def main() -> int:
+    """CLI: evalúa los gates sobre `data/silver/casos_unificados.parquet`
+    (invocada por `just gates`). No corre `pipeline_es_determinista` -- ver
+    `just determinismo`, que necesita dos corridas completas y por eso vive
+    fuera de `quality/` (evita que este paquete dependa de `pipeline`, que
+    a su vez depende de `analytics` -- prohibido por el contrato de
+    import-linter "quality es transversal")."""
+    silver_path = Path("data/silver/casos_unificados.parquet")
+    if not silver_path.exists():
+        print(f"No existe {silver_path}. Corre 'just pipeline' primero.", file=sys.stderr)
+        return 1
+
+    df_silver = pd.read_parquet(silver_path)
+    resultados = evaluar_gates(df_silver)
+
+    hubo_falla = False
+    for resultado in resultados:
+        if resultado.aprueba:
+            estado = "PASA"
+        elif resultado.severity == "warn":
+            estado = "WARN"
+        else:
+            estado = "FALLA"
+            hubo_falla = True
+        maximo = resultado.presupuesto["max"]
+        print(f"{resultado.nombre:35s} valor={resultado.valor!r:12} max={maximo!r:8} [{estado}]")
+
+    return 1 if hubo_falla else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -24,7 +24,8 @@ from covid_analytics.ingestion.pii import (
 
 nombre_realista = st.text(
     alphabet=st.characters(whitelist_categories=("Lu", "Ll", "Zs")),
-    min_size=3, max_size=60,
+    min_size=3,
+    max_size=60,
 ).filter(lambda s: s.strip())
 
 # Excluye "Cs" (surrogates aislados) y el byte nulo: ninguno de los dos es
@@ -36,9 +37,9 @@ _alfabeto_texto_valido = st.characters(blacklist_categories=("Cs",), blacklist_c
 folio_realista = st.one_of(
     st.none(), st.text(min_size=1, max_size=20, alphabet=_alfabeto_texto_valido), st.integers()
 )
-salt_realista = st.text(
-    min_size=8, max_size=64, alphabet=_alfabeto_texto_valido
-).filter(lambda s: s.strip())
+salt_realista = st.text(min_size=8, max_size=64, alphabet=_alfabeto_texto_valido).filter(
+    lambda s: s.strip()
+)
 
 
 # --------------------------------------------------------------------
@@ -160,13 +161,13 @@ def test_no_es_sha256_crudo_del_nombre(nombre: str, folio: object, salt: str) ->
 
 
 @given(
-    n1=nombre_realista, f1=st.text(max_size=20, alphabet=_alfabeto_texto_valido),
-    n2=nombre_realista, f2=st.text(max_size=20, alphabet=_alfabeto_texto_valido),
+    n1=nombre_realista,
+    f1=st.text(max_size=20, alphabet=_alfabeto_texto_valido),
+    n2=nombre_realista,
+    f2=st.text(max_size=20, alphabet=_alfabeto_texto_valido),
     salt=salt_realista,
 )
-def test_pacientes_distintos_no_colisionan(
-    n1: str, f1: str, n2: str, f2: str, salt: str
-) -> None:
+def test_pacientes_distintos_no_colisionan(n1: str, f1: str, n2: str, f2: str, salt: str) -> None:
     """Dos pacientes distintos no deben compartir paciente_id."""
     assume((normalizar_nombre(n1), f1) != (normalizar_nombre(n2), f2))
     assert generar_hash_pii(n1, f1, salt) != generar_hash_pii(n2, f2, salt)

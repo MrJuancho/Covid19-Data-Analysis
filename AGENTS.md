@@ -59,19 +59,43 @@ pasa o falla. En CI corre por separado
 `tests/property`, precisamente para que un cambio que "afina" los tests
 visibles sin resolver el problema real siga siendo detectable.
 
-## Antes de dar por terminado un cambio
+## El `justfile` es la interfaz — no memorices comandos sueltos (Paso 1.5)
+
+Los comandos del guantelete viven en `justfile`, no aquí (evita que este
+archivo y el justfile se desincronicen). `just --list` los muestra todos.
+Los tres que importan al editar código:
 
 ```bash
-uv run mypy --strict src
-uv run ruff check src tests && uv run ruff format --check src tests
-uv run pytest --cov=src --cov-fail-under=90
-uv run lint-imports
+just gauntlet-fast   # bucle interno: ruff + mypy --strict, solo archivos con
+                      # cambios sin commitear (o el que le pases como arg).
+                      # <5s en caliente -- ver el comentario del recipe en el
+                      # justfile para por qué NO corre sobre todo src/.
+just gauntlet        # antes de commit: + ruff format --check + lint-imports
+                      # + tests/unit+integration+property con cobertura ≥90%.
+just gauntlet-full    # pre-merge/CI: + tests/holdout + mutation-diff
+                      # (mutation testing acotado a los módulos del diff).
 ```
+
+`just gauntlet-fast` corre automáticamente vía un hook `PostToolUse` en
+`.claude/settings.json` después de cada `Edit`/`Write` sobre un `.py`. **Si
+acabas de agregar o modificar un hook en `.claude/settings.json` en esta
+misma sesión, puede que el harness no lo recargue solo** — se verificó el
+comando manualmente (funciona, bloquea con el error real de ruff/mypy) pero
+no se pudo confirmar en vivo que el harness lo dispare sin que el usuario
+abra `/hooks` una vez o reinicie la sesión. No asumas que un hook recién
+escrito ya está activo solo porque el JSON es válido.
 
 Si el cambio toca `cleaning/`, `ingestion/` o `analytics/`, considera si
 también necesita property tests (`tests/property/`, ver los archivos
-existentes como plantilla) y una corrida de `mutmut` acotada al módulo
-tocado (`uv run mutmut run 'covid_analytics.<paquete>.<modulo>.*'`) — el
-mutation score es la señal de si los tests verifican comportamiento o solo
-ejecutan líneas. Ver `docs/adr/` para decisiones ya tomadas sobre defectos
-conocidos antes de "corregirlos" de nuevo.
+existentes como plantilla) y `just mutation <paquete>.<modulo>` (ej. `just
+mutation cleaning.fechas`) sobre el módulo tocado — el mutation score es la
+señal de si los tests verifican comportamiento o solo ejecutan líneas. Ver
+`docs/adr/` para decisiones ya tomadas sobre defectos conocidos antes de
+"corregirlos" de nuevo.
+
+**Pendiente, no resuelto:** el hook equivalente para Antigravity CLI. Su
+config vive fuera de este repo (`~/.gemini/antigravity-cli/settings.json`,
+global, no versionado) y su `settings.json` no tiene una clave `hooks`
+visible en el schema actual -- no se fabricó una a ciegas por no tener
+documentación de su formato. Si Antigravity sí soporta hooks, falta
+wirearlo ahí a mano.

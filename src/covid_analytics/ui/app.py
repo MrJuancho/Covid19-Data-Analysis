@@ -124,9 +124,7 @@ def _renderizar_kpis(vista: VistaKPI) -> None:
             str(vista.casos_positivos_confirmados),
             border=True,
         )
-        st.metric(
-            "Tasa Global de Positividad", f"{vista.tasa_global_positividad:.1%}", border=True
-        )
+        st.metric("Tasa Global de Positividad", f"{vista.tasa_global_positividad:.1%}", border=True)
         st.metric("Tasa de Hospitalización", f"{vista.tasa_hospitalizacion:.1%}", border=True)
 
 

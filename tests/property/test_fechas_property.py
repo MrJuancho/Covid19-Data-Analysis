@@ -18,8 +18,12 @@ from covid_analytics.cleaning.fechas import corregir_resultado_fecha_intercambia
 # --------------------------------------------------------------------
 
 TEXTOS_CATEGORICOS = [
-    "POSITIVO", "NEGATIVO", "PENDIENTE",
-    "NO ADECUADA", "EN PROCESO", "SOSPECHOSO",
+    "POSITIVO",
+    "NEGATIVO",
+    "PENDIENTE",
+    "NO ADECUADA",
+    "EN PROCESO",
+    "SOSPECHOSO",
 ]
 
 texto_categorico = st.sampled_from(TEXTOS_CATEGORICOS)
