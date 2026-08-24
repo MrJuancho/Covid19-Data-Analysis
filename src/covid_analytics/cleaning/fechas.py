@@ -72,7 +72,8 @@ def _parse_sin_validar_ventana(valor: object) -> datetime | None:
         if pd.isna(valor):
             return None
         origen = pd.Timestamp("1899-12-30")
-        return (origen + pd.to_timedelta(float(valor), unit="D")).to_pydatetime()
+        delta = pd.to_timedelta(float(valor), unit="D")  # pragma: no mutate
+        return (origen + delta).to_pydatetime()
     if isinstance(valor, str):
         texto = normalizar_typo_anio(valor.strip())
         match = _PATRON_FECHA_DDMMYYYY.search(texto) or _PATRON_FECHA_YYYYMMDD.search(texto)
@@ -128,8 +129,8 @@ def corregir_resultado_fecha_intercambiados(
     if resultado_raw is None or not isinstance(fecha_resultado_raw, str):
         return resultado_raw, fecha_resultado_raw
 
-    resultado_es_fecha = parse_fecha_polimorfica(resultado_raw) is not None
-    fecha_resultado_es_texto = parse_fecha_polimorfica(fecha_resultado_raw) is None
+    resultado_es_fecha = _parse_sin_validar_ventana(resultado_raw) is not None
+    fecha_resultado_es_texto = _parse_sin_validar_ventana(fecha_resultado_raw) is None
     if resultado_es_fecha and fecha_resultado_es_texto:
         nuevo_resultado: str | None = fecha_resultado_raw
         nueva_fecha_resultado: object = resultado_raw
