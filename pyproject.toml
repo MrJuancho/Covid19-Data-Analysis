@@ -64,3 +64,26 @@ markers = [
 [tool.mutmut]
 source_paths = ["src/"]
 pytest_add_cli_args_test_selection = ["tests/"]
+
+[tool.importlinter]
+root_package = "covid_analytics"
+
+[[tool.importlinter.contracts]]
+name = "Medallion: las capas no se saltan ni se invierten"
+type = "layers"
+layers = [
+    "covid_analytics.ui",
+    "covid_analytics.analytics",
+    "covid_analytics.cleaning",
+    "covid_analytics.ingestion",
+    "covid_analytics.models",
+]
+
+[[tool.importlinter.contracts]]
+name = "quality es transversal: no depende de ui ni analytics"
+type = "forbidden"
+source_modules = ["covid_analytics.quality"]
+forbidden_modules = [
+    "covid_analytics.ui",
+    "covid_analytics.analytics",
+]

@@ -44,7 +44,9 @@ class ResultadoGate:
 
     @property
     def aprueba(self) -> bool:
-        return bool(self.valor <= self.presupuesto["max"])
+        maximo = self.presupuesto["max"]
+        assert isinstance(maximo, int | float)
+        return self.valor <= maximo
 
     @property
     def severity(self) -> str:
