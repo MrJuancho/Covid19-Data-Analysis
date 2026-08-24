@@ -21,6 +21,10 @@ dist/
 .pytest_cache/
 .coverage
 
+# mutmut (árbol de mutantes generado, se reconstruye por corrida)
+mutants/
+.hypothesis/
+
 # Pipeline output (generated, not source)
 data/silver/*
 !data/silver/.gitkeep

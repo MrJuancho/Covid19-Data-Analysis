@@ -62,16 +62,5 @@ markers = [
 ]
 
 [tool.mutmut]
-paths_to_mutate = "src/"
-tests_dir = "tests/"
-do_not_mutate = [
-    "src/covid_analytics/ui/*",
-    "src/covid_analytics/analytics/*",
-    "src/covid_analytics/ingestion/*",
-    "src/covid_analytics/pipeline.py",
-    "src/covid_analytics/models.py",
-    "src/covid_analytics/cleaning/merge.py",
-    "src/covid_analytics/cleaning/catalogos.py",
-    "src/covid_analytics/cleaning/demografia.py",
-    "src/covid_analytics/cleaning/__init__.py",
-]
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/"]
