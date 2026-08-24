@@ -30,16 +30,22 @@ Este proyecto transforma una base de datos hospitalaria cruda y fragmentada (~20
 
 ```text
 ┌─────────────────────────────────┬──────────────────────────────────┬─────────────────────────────────┐
-│     👥 20,148 Pacientes         │      🧪 5,013 Confirmados        │       📈 31.3% Positividad      │
+│     👥 20,141 Registros         │      🧪 5,012 Confirmados        │       📈 31.3% Positividad      │
 │      Evaluados en Hospital      │         Casos SARS-CoV-2         │         Tasa Global Efectiva    │
 ├─────────────────────────────────┼──────────────────────────────────┼─────────────────────────────────┤
-│     🏥 61.3% Hospitalización    │      🔗 12,166 Cruces            │       🛡️ 100% PII Anonimizado   │
+│     🏥 61.4% Hospitalización    │      🔗 12,173 Cruces            │       🛡️ 100% PII Anonimizado   │
 │      Proporción en Positivos    │       Trayectorias Unificadas    │        Cero Fugas Criptográficas│
 └─────────────────────────────────┴──────────────────────────────────┴─────────────────────────────────┘
 ```
 
 > Métricas recalculadas a partir de `data/gold/resumen_ejecutivo.json` tras la corrida más
 > reciente del pipeline completo (`--layer gold`).
+>
+> Los 20,141 registros corresponden a **18,255 identidades únicas** (`paciente_id`). El folio
+> de captura no es un identificador único de paciente en esta fuente — 1,886 identidades
+> abarcan más de un registro por razones catalogadas y con presupuesto explícito, no una sola
+> cifra sin matiz. Ver [`docs/adr/0002-duplicados-de-identidad.md`](docs/adr/0002-duplicados-de-identidad.md)
+> y `src/covid_analytics/quality/gates.py`.
 
 ---
 
@@ -99,7 +105,7 @@ flowchart TD
 2. **🥈 Capa Silver (`src/covid_analytics/cleaning/`):**
    - **Normalización Semántica:** Resolución de captura errática (fechas seriales de Excel, texto libre con ruido, inversión de columnas resultado/fecha).
    - **Cruce Heurístico:** Reconstrucción del viaje del paciente unificando registros ambulatorios y hospitalarios sin folio compartido mediante ventana temporal $\Delta t \le 7$ días.
-   - **Salida:** `data/silver/casos_unificados.parquet` (20,148 filas limpias y tipadas) + `data/silver/data_quality_summary.json` (telemetría del cruce y anomalías detectadas).
+   - **Salida:** `data/silver/casos_unificados.parquet` (20,141 filas limpias y tipadas, 18,255 identidades únicas) + `data/silver/data_quality_summary.json` (telemetría del cruce y anomalías detectadas).
 3. **🥇 Capa Gold (`src/covid_analytics/analytics/`):**
    - Agregaciones dimensionales en Apache Parquet particionadas para consumo analítico instantáneo (<5 ms por consulta).
 4. **📊 Capa de Presentación (`src/covid_analytics/ui/`):**
@@ -121,6 +127,8 @@ El desarrollo de este proyecto se rigió bajo la metodología **Spec-Kit** y la 
 | **Fechas Corruptas / Fuera de Época** | Registros con años `0202`, `2920` o `2038` generaban series de tiempo infladas (~1 millón de días). | **Ventana de validación epidemiológica** (`FECHA_MIN_VALIDA` = 2020-01-01 a `FECHA_MAX_VALIDA` = 2023-12-31, `cleaning/fechas.py`) con telemetría de anomalías (`fechas_anomalas_fuera_ventana`). |
 | **Typo Sistemático de Año (2022)** | +300 registros con año `2022` en meses posteriores a enero — el dataset se gestionó solo hasta enero/2022, por lo que son typos del año real `2020` (mismo mes/día), no captura genuina. | Corrección dedicada `_corregir_anio_typo_dataset()`: reescribe el año a `2020` cuando `año == 2022 y mes > 1`, aplicada tras el parseo (cubre texto, `datetime` nativo y seriales de Excel). |
 | **División por Cero en Tasas** | Valores `NaN` o `Inf` en cohortes con cero positivos. | Función matemática determinista `tasa_segura(num, den)` garantizando rango $[0.0, 1.0]$. |
+| **Edades de Bebé en Texto Libre / Fuga de Fecha a Edad** | `"5 DIAS"`, `"3 meses"` o `"1 DÍA"` (con acento) se leían como 5, 3 o 1 **años**; una celda de fecha vacía se leía como edad `1900`. Inflaba el bucket etario `60+` y desplazaba bebés fuera de `0-1`. | Regex permisivo con normalización de acentos + cota superior de edad biológica (`_EDAD_MAXIMA_PLAUSIBLE`, `cleaning/demografia.py`); un valor implausible se trata como dato faltante (`-1.0`), no como edad. Property tests dirigidos a los mutantes reales encontrados por `mutmut`. |
+| **Identidad No Única del Folio (`paciente_id`)** | El `paciente_id` (hash de nombre + folio) asume que folio identifica a un paciente; 1,886 de 18,255 identidades abarcan más de un registro, incluyendo casos donde dos sexos distintos comparten el mismo hash. | Documentado como deuda con causa y presupuesto explícitos, no oculto: ver [ADR-0002](docs/adr/0002-duplicados-de-identidad.md) y `quality/gates.py::GOLD_GATES`. |
 
 ---
 
@@ -129,15 +137,15 @@ El desarrollo de este proyecto se rigió bajo la metodología **Spec-Kit** y la 
 ```text
        DISTRIBUCIÓN POR SEXO                  TASA DE POSITIVIDAD POR GRUPO ETARIO
   ┌───────────────────────────────┐     ┌──────────────────────────────────────────┐
-  │ 👩 Femenino:   55.3% (11,149) │     │  <18 años:   ████████ 21.9%              │
-  │ 👨 Masculino:  44.2% (8,908)  │     │  18-39 años: ███████████ 28.8%           │
+  │ 👩 Femenino:   55.3% (11,146) │     │  <18 años:   ████████ 21.9%              │
+  │ 👨 Masculino:  44.2% (8,904)  │     │  18-39 años: ███████████ 28.8%           │
   │ ❓ Otro/Indet.: 0.5% (91)     │     │  40-59 años: █████████████ 34.4%         │
-  └───────────────────────────────┘     │  60+ años:   ████████████████ 42.5%      │
+  └───────────────────────────────┘     │  60+ años:   ████████████████ 42.4%      │
                                         └──────────────────────────────────────────┘
 ```
 
-1. **Vulnerabilidad por Edad:** La tasa de positividad aumenta de forma consistente con la edad, de **21.9%** en menores de 18 años hasta **42.5%** en adultos de 60+ años (`metricas_demografia.parquet`, agrupado por `grupo_edad_ui`).
-2. **Severidad y Hospitalización:** El **61.3%** de los casos positivos confirmados registran estatus `HOSPITALIZADO`, reflejando el rol del hospital como centro de reconversión para casos moderados y severos.
+1. **Vulnerabilidad por Edad:** La tasa de positividad aumenta de forma consistente con la edad, de **21.9%** en menores de 18 años hasta **42.4%** en adultos de 60+ años (`metricas_demografia.parquet`, agrupado por `grupo_edad_ui`). Remedido tras corregir un defecto de parseo en `cleaning/demografia.py` (edades de bebé en texto libre y fuga de fecha al campo edad, ver ADR-0002); el movimiento fue de centésimas de punto en las cifras publicadas, pero reacomodó de forma visible la distribución interna del grupo pediátrico (53 registros migraron del bin "2-11" al "0-1").
+2. **Severidad y Hospitalización:** El **61.4%** de los casos positivos confirmados registran estatus `HOSPITALIZADO`, reflejando el rol del hospital como centro de reconversión para casos moderados y severos.
 3. **Cobertura del Catálogo Geográfico:** El catálogo cerrado de municipios (`cleaning/catalogos.py`) solo reconoce nombres de la ZMVM oriente; el **98.4%** de los registros no coincide con ninguna entrada y se agrega bajo el municipio sentinel `"OTROS"` (`distribucion_geografica.parquet`). Nezahualcóyotl (266 casos) y Ecatepec (16) son los únicos municipios catalogados con presencia notable — ampliar el catálogo es una mejora futura documentada, no una limitación silenciosa del pipeline.
 4. **Derechohabiencia:** El **99.99%** de los registros no tiene derechohabiencia formal capturada en la fuente (`NINGUNA`, `metricas_derechohabiencia.parquet`), consistente con el perfil de un hospital general de la red pública sin aseguradora privada documentada.
 
