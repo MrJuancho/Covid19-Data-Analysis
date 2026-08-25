@@ -1,6 +1,11 @@
 from datetime import datetime
 
-from covid_analytics.quality.gates import GOLD_GATES, evaluar_gates, medir_metricas_calidad
+from covid_analytics.quality.gates import (
+    GOLD_GATES,
+    _patron_fecha_clave,
+    evaluar_gates,
+    medir_metricas_calidad,
+)
 from tests.fixtures.silver_sintetico import construir_silver_sintetico
 
 _PID_A = "a" * 64
@@ -35,6 +40,20 @@ def test_duplicado_por_registro_hueco() -> None:
     assert metricas["duplicados_por_registro_hueco"] == 1
     assert metricas["duplicados_fuera_de_ventana"] == 0
     assert metricas["duplicados_por_demografia"] == 0
+
+
+def test_patron_fecha_clave_sin_notificacion_ni_ingreso_es_sin_fecha_clave() -> None:
+    """El valor centinela `"sin_fecha_clave"` en sí mismo no cambia la
+    clasificación de `_clasificar_grupo_duplicado` -- ahí solo importa que no
+    sea igual a "ambulatorio"/"hospitalizado" (ver
+    `test_duplicado_por_registro_hueco`), así que el literal exacto no es
+    observable a través de `medir_metricas_calidad`. Se comprueba llamando a
+    `_patron_fecha_clave` directamente sobre una fila sin ninguna de las dos
+    fechas clave."""
+    fila = construir_silver_sintetico(
+        [{"paciente_id": _PID_A, "fecha_notificacion": None, "fecha_ingreso_hospital": None}]
+    ).iloc[0]
+    assert _patron_fecha_clave(fila) == "sin_fecha_clave"
 
 
 def test_duplicado_de_grupo_mayor_a_dos_es_registro_hueco() -> None:
