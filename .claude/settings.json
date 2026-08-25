@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get(\"tool_input\") or {}).get(\"file_path\") or \"\")'); case \"$f\" in *tests/holdout/*) echo 'tests/holdout/ es zona de retencion: el agente no puede leerla ni modificarla' >&2; exit 2;; *) exit 0;; esac"
+            "command": "python3 .claude/hooks/block_holdout.py"
           }
         ]
       }
@@ -17,7 +17,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get(\"tool_input\") or {}).get(\"file_path\") or \"\")'); case \"$f\" in *.py) just gauntlet-fast \"$f\" ;; *) exit 0 ;; esac"
+            "command": "bash .claude/hooks/ruff_on_edit.sh"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/gauntlet_stop.sh"
           }
         ]
       }

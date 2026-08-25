@@ -10,6 +10,8 @@ img
 # settings.local.json y todo lo demás bajo .claude/ es personal/local.
 .claude/*
 !.claude/settings.json
+!.claude/hooks/
+!.claude/hooks/*
 .gemini/
 
 # Python
