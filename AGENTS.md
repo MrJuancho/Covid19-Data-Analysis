@@ -174,8 +174,10 @@ idéntico al original, no solo "difícil de matar") y documentados con
   bloqueo real detrás)** — su config vive fuera de este repo
   (`~/.gemini/antigravity-cli/settings.json`, global, no versionado) y su
   `settings.json` no tiene una clave `hooks` visible en el schema actual.
-  No se fabricó una sin documentación real del formato. Pendiente para un
-  futuro Paso 3.
+  No se fabricó una sin documentación real del formato. El Paso 3 sí
+  documentó el formato real de *subagentes* de Antigravity (ver más abajo)
+  -- eso es una cosa distinta de un hook que bloquee ediciones a
+  `tests/holdout/`. Ese bloqueo para Antigravity sigue sin resolver.
 - **Confirmación en vivo de los hooks de Claude Code vía el harness**: el
   `PreToolUse` (holdout) y el `PostToolUse` (ruff) sí se confirmaron en
   vivo esta sesión (bloquearon ediciones reales durante la verificación del
@@ -184,3 +186,158 @@ idéntico al original, no solo "difícil de matar") y documentados con
   del control de la conversación misma. Si editas `.claude/settings.json`
   de nuevo, no asumas que el harness recargó los hooks sin que el usuario
   abra `/hooks` una vez — ese paso sigue sin poder automatizarse.
+
+## Roles de agente: un escritor, verificadores con contexto limpio (Paso 3)
+
+**No es un enjambre de escritores en paralelo — eso falla.** La evidencia
+(Berkeley MAST, Cognition) es consistente: agregar agentes no mejora los
+resultados por sí solo, y el 41-86% de tasa de fallo reportada en
+frameworks multi-agente viene del diseño del sistema (quién escribe, quién
+verifica, qué contexto comparten), no del modelo subyacente. El patrón que
+sí funciona es más angosto: **un solo agente escribe código a la vez sobre
+un mismo worktree; los demás roles leen, verifican o auditan, nunca
+escriben en paralelo con él.**
+
+### Los tres roles de Claude Code (`.claude/agents/`)
+
+| Agente | Herramientas | Rol |
+|---|---|---|
+| `generator` | Read, Write, Edit, Bash, Grep, Glob | Único con permiso de escritura. Sigue test-rojo-primero (ver regla en la sección de arriba) y trabaja en slices verticales, cada uno cerrando con `just gauntlet` en verde. |
+| `reviewer` | Read, Grep, Glob, Bash (sin Edit/Write) | Revisa el diff de un slice ya terminado, **sin el contexto de quien lo escribió** — deliberado, no una limitación (ver más abajo por qué). Checklist explícito de reward hacking. Reporta con severidad, no corrige. |
+| `data-auditor` | Read, Bash, Grep, Glob (sin Edit/Write) | Específico de este proyecto: corre `just gates`/`just determinismo` e interpreta los números contra los presupuestos de ADR-0002 -- detecta regresiones de deuda o umbrales subidos en vez de causas arregladas, algo que ningún test unitario ve. |
+
+**Por qué el revisor no comparte contexto con quien escribió el código**
+(hallazgo de Cognition, no una opinión de este repo): un revisor que hereda
+el contexto de quien escribió el diff hereda también sus mismas
+suposiciones -- si el autor no vio un edge case, el revisor tampoco lo va a
+ver, porque razona desde la misma narrativa. Un revisor con contexto limpio
+solo ve el diff final y tiene que redescubrir la intención leyendo el
+código, lo que saca a la luz bugs sutiles que un revisor "informado" pasa
+por alto. En la práctica: invoca a `reviewer` pasándole solo el diff (`git
+show <hash>`, un rango de commits, o rutas de archivos) — nunca la
+conversación donde se escribió, ni un resumen tuyo de "qué intenté hacer".
+
+### Estado real de verificación (Paso 3, esta sesión)
+
+Los tres archivos en `.claude/agents/` se crearon en esta misma sesión, y
+**el harness no los reconoció**: `Agent type 'generator' not found.
+Available agents: claude, claude-code-guide, Explore, general-purpose,
+Plan, statusline-setup` -- confirmado con un intento de invocación real,
+no asumido. Coincide con el patrón ya visto en el Paso 1.4/1.5: un archivo
+de configuración nuevo dentro de una sesión no se recarga solo. Un agente
+futuro (o el usuario, después de reiniciar la sesión) debe confirmar con
+`/agents` (o intentando invocar `generator`/`reviewer`/`data-auditor` vía
+el tipo de subagente) que quedaron registrados antes de asumir que están
+activos.
+
+**Nota de seguridad de esta misma investigación**: la primera consulta a un
+subagente para averiguar el schema de frontmatter de Claude Code devolvió
+una respuesta que el propio harness marcó como sospechosa (patrón
+"instruction-shaped: bypass-permissions") y que se auto-contradecía con lo
+que este mismo Paso 3 esperaba (afirmaba que `/agents` "ya no existe",
+cuando la tarea que originó este documento asume que sí). Se descartó por
+completo esa respuesta en vez de usarla como base -- los campos usados en
+`generator.md`/`reviewer.md`/`data-auditor.md` (`name`, `description`,
+`tools`, `model`) son solo los que ya estaban corroborados de forma
+independiente (la propia descripción de la herramienta `Agent` de este
+entorno). Si necesitas un campo de frontmatter que no esté en esa lista
+mínima, no lo inventes ni confíes en la primera respuesta de un subagente
+de investigación -- créelo, para peor, contra documentación oficial
+verificable dos veces, no una.
+
+**Tampoco verificado**: que `reviewer` esté realmente restringido a nivel
+de herramientas (sin poder invocar `Edit`/`Write` aunque lo intente), más
+allá de que su prompt se lo prohíba en texto. La simulación de este Paso 3
+usó un agente `general-purpose` con las instrucciones de `reviewer.md`
+pegadas como texto -- ese agente conserva acceso técnico a `Edit`/`Write`,
+solo se le pidió no usarlas. Es una prueba de comportamiento, no de
+restricción de permisos. La restricción real (`tools: Read, Grep, Glob,
+Bash` en el frontmatter, sin `Edit`/`Write` en la lista) solo puede
+verificarse una vez que el harness reconozca el subagente `reviewer` de
+verdad -- pendiente del mismo reinicio de sesión que el resto de este
+punto.
+
+Mientras tanto, el ciclo generador→revisor→auditor **sí se corrió de
+verdad** sobre un cambio trivial real (un test nuevo para
+`_clasificar_grupo_duplicado` en `quality/gates.py`, cerrando 2 de los 57
+mutantes sin matar anotados como deuda en el Paso 2), usando agentes
+`general-purpose` con el contenido exacto de `reviewer.md`/`data-auditor.md`
+pegado como instrucciones -- un workaround explícito, no la ruta final. El
+generador lo escribí yo directamente (el rol `generator` tampoco estaba
+activo). Resultado real, no hipotético:
+
+- El `reviewer`-workaround no se conformó con el mensaje del commit: releyó
+  `_clasificar_grupo_duplicado` y el mutante generado por mutmut para
+  confirmar que la afirmación de cobertura era exacta, antes de dar su
+  veredicto. Cero hallazgos, checklist de reward hacking completo y
+  explícito.
+- El `data-auditor`-workaround corrió el pipeline completo desde cero (no
+  confió en artefactos ya en disco), evaluó los 9 gates contra los
+  presupuestos de `GOLD_GATES`/ADR-0002, y confirmó explícitamente "sin
+  regresión" con los números al lado, en vez de solo decir "todo bien".
+
+### El agente de Antigravity CLI (`.agents/agents/architect.md`)
+
+El formato de subagentes de Antigravity **sí se investigó en la
+documentación real** (`https://antigravity.google/docs/subagents`, fetched
+y cruzado por dos vías independientes en esta sesión, no inventado):
+Markdown con frontmatter YAML, descubierto en `.agents/agents/<name>.md`
+(scope de workspace) o `~/.gemini/config/agents/<name>.md` (global).
+Campos reales: `name`, `description` (ambos requeridos), `tools` (lista de
+nombres como `view_file`, `grep_search`, `run_command` -- convención de
+nombres distinta a la de Claude Code), `subagent`/`mainAgent` (booleanos,
+cuál puede invocarse cómo), `model` (`inherit`/`flash`/`pro`),
+`commandExecutionPolicy` (`off`/`auto`/`eager`/`sandbox`), `mcpServers`,
+`skills`/`plugins`. Se invocan vía la herramienta `invoke_subagent` del
+agente padre -- no hay evidencia en la documentación de un comando directo
+de usuario para invocar uno definido por nombre.
+
+`architect.md` (solo lectura: `view_file`, `grep_search`,
+`commandExecutionPolicy: off`) da una segunda opinión sobre decisiones de
+diseño ya propuestas -- no reemplaza el flujo de planeación de Spec Kit, lo
+complementa antes de implementar.
+
+**Presupuesto de cuota**: el plan es Google AI Pro ($20/mes), compartido
+entre la app de escritorio, el CLI y el SDK. Los subagentes consumen cuota
+en paralelo entre sí. Fan-out bajo, siempre: 2-3 subagentes como máximo por
+tarea, nunca "los que la tarea necesite". Si una tarea parece requerir más,
+la respuesta casi siempre es reestructurarla en slices secuenciales, no
+sumar paralelismo.
+
+**No verificado**: que `architect.md` sea reconocido por el CLI de
+Antigravity real (no se pudo instalar/correr `agy` desde este entorno para
+confirmarlo en vivo) y si Antigravity soporta un hook equivalente al
+bloqueo de `tests/holdout/` de Claude Code (pendiente, ver la nota en la
+sección de deuda del Paso 2 arriba).
+
+### El ciclo completo de un slice
+
+1. Spec (Spec Kit) → plan → tasks.
+2. `generator` escribe el test que prueba el defecto → confirma que falla
+   en rojo → commit del test solo.
+3. `generator` aplica el fix → `just gauntlet` en verde → commit del fix
+   solo, aparte del test.
+4. `reviewer`, con contexto limpio (solo el diff, sin la conversación donde
+   se escribió), revisa. Reporta hallazgos con severidad; no corrige.
+5. `data-auditor`, si el slice tocó `cleaning/`, `ingestion/`, `analytics/`,
+   o cualquier cosa que pueda mover un artefacto de datos.
+6. PR → CI corre `gauntlet-full` (incluye `tests/holdout` y
+   `mutation-diff`) → merge solo si todo pasa en verde.
+
+**No verificado en esta sesión**: si branch protection está activa en
+`main` en GitHub -- la API de protección de rama requiere autenticación
+incluso para repos públicos (`401 Requires authentication`), y no hay token
+disponible en este entorno para confirmarlo. Verifícalo manualmente en
+GitHub antes de asumir que un push directo a `main` está bloqueado.
+
+### Cuándo NO usar subagentes
+
+Si la tarea cabe en un solo contexto y no se paraleliza de verdad (no hay
+partes genuinamente independientes que hacer al mismo tiempo), un solo
+agente es mejor que dividirla artificialmente en roles. Agregar agentes no
+mejora los benchmarks por sí solo -- la tasa de fallo alta de los
+frameworks multi-agente (41-86%, Berkeley MAST) viene del diseño del
+sistema, no de que falte un modelo más capaz o un rol adicional. Antes de
+invocar un subagente, pregúntate qué verificación o qué lectura
+independiente estás comprando con ese contexto limpio -- si la respuesta es
+"ninguna en particular", no lo invoques.
