@@ -37,6 +37,24 @@ def test_duplicado_por_registro_hueco() -> None:
     assert metricas["duplicados_por_demografia"] == 0
 
 
+def test_duplicado_de_grupo_mayor_a_dos_es_registro_hueco() -> None:
+    """No se observaron grupos de 3+ filas con el mismo paciente_id en el
+    dataset real (siempre pares), pero _clasificar_grupo_duplicado los
+    clasifica como registro_hueco por no encajar en la fusión
+    ambulatorio+hospitalizado, que asume exactamente 2 filas."""
+    df = construir_silver_sintetico(
+        [
+            {"paciente_id": _PID_A, "fecha_notificacion": datetime(2021, 1, 1)},
+            {"paciente_id": _PID_A, "fecha_ingreso_hospital": datetime(2021, 1, 2)},
+            {"paciente_id": _PID_A, "fecha_notificacion": datetime(2021, 1, 3)},
+        ]
+    )
+    metricas = medir_metricas_calidad(df)
+    assert metricas["duplicados_por_registro_hueco"] == 1
+    assert metricas["duplicados_fuera_de_ventana"] == 0
+    assert metricas["duplicados_por_demografia"] == 0
+
+
 def test_duplicado_fuera_de_ventana() -> None:
     """Mismo paciente_id, misma edad y sexo, un ambulatorio y un
     hospitalizado -- pero separados por más de la ventana de fusión."""
