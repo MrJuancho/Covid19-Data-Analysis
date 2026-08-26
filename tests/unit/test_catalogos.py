@@ -15,6 +15,71 @@ def test_estandarizar_municipio_no_reconocido_es_otros() -> None:
     assert estandarizar_municipio(None) == "OTROS"
 
 
+def test_estandarizar_municipio_prefijo_entidad_con_puntuacion() -> None:
+    # Casos reales del Excel (ver exploración documentada en el PR que
+    # amplió el catálogo): el prefijo de entidad viene con puntuación y
+    # abreviaturas inconsistentes.
+    assert estandarizar_municipio("EDO. DE MEX. NEZAHUALCOYOTL") == "NEZAHUALCOYOTL"
+    assert estandarizar_municipio("EDO. DE MEX- NEZAHUALCOYOTL") == "NEZAHUALCOYOTL"
+    assert estandarizar_municipio("CD DE MEX. - IZTAPALAPA") == "IZTAPALAPA"
+    assert estandarizar_municipio("CDMX IZTACALCO") == "IZTACALCO"
+
+
+def test_estandarizar_municipio_prefijo_entidad_sin_separador() -> None:
+    # "EDO. DE MEXNEZAHUALCOYOTL" (1617 filas en el dataset real): el
+    # nombre del municipio queda pegado al de la entidad sin espacio ni
+    # puntuación entre "MEX" y el municipio.
+    assert estandarizar_municipio("EDO. DE MEXNEZAHUALCOYOTL") == "NEZAHUALCOYOTL"
+
+
+def test_estandarizar_municipio_sufijo_entidad() -> None:
+    # El prefijo de entidad también aparece como sufijo.
+    assert estandarizar_municipio("CHIMALHUACAN -EDO. DE MEX.") == "CHIMALHUACAN"
+    assert estandarizar_municipio("IXTAPALUCA-EDO.MEX.") == "IXTAPALUCA"
+
+
+def test_estandarizar_municipio_typos_reales() -> None:
+    # Errores de captura reales encontrados iterando contra el Excel.
+    assert estandarizar_municipio("TLANEPANTLA") == "TLALNEPANTLA"
+    assert estandarizar_municipio("CUAHTEMOC") == "CUAUHTEMOC"
+    assert estandarizar_municipio("NEZAHHUALCOYOTL") == "NEZAHUALCOYOTL"
+    assert estandarizar_municipio("IXTAPALAPA") == "IZTAPALAPA"
+    assert estandarizar_municipio("CHIMALHUCAN") == "CHIMALHUACAN"
+    assert estandarizar_municipio("CHIMALHUACACAN") == "CHIMALHUACAN"
+
+
+def test_estandarizar_municipio_nombre_coloquial_distinto_del_oficial() -> None:
+    # El municipio oficial (fuente: shapefile INEGI) difiere del nombre
+    # coloquial usado en la captura.
+    assert estandarizar_municipio("LOS REYES LA PAZ") == "LA PAZ"
+    assert estandarizar_municipio("VALLE DE CHALCO") == "VALLE DE CHALCO SOLIDARIDAD"
+    assert estandarizar_municipio("SAN VICENTE CHICOLOAPAN") == "CHICOLOAPAN"
+    assert estandarizar_municipio("GUSTAVO A MADERO") == "GUSTAVO A. MADERO"
+
+
+def test_estandarizar_municipio_alias_corto_de_nombre_oficial_largo() -> None:
+    # El nombre oficial del shapefile es más largo que el alias corto usado
+    # en la captura (mismo patrón que "ECATEPEC" -> "ECATEPEC DE MORELOS").
+    assert estandarizar_municipio("ECATEPEC") == "ECATEPEC"
+    assert estandarizar_municipio("CUAJIMALPA") == "CUAJIMALPA DE MORELOS"
+    assert estandarizar_municipio("COACALCO") == "COACALCO DE BERRIOZABAL"
+
+
+def test_estandarizar_municipio_digitos_sueltos_de_captura() -> None:
+    # Artefactos de captura en la hoja de cálculo (ej. un número de fila
+    # pegado al texto).
+    assert estandarizar_municipio("CHIMALHUACAN5") == "CHIMALHUACAN"
+    assert estandarizar_municipio("CHA0LCO") == "CHALCO"
+
+
+def test_estandarizar_municipio_bulk_import_del_shapefile() -> None:
+    # Municipios del catálogo ampliado (no estaban en el catálogo de 17
+    # nombres original) que ahora deben resolver directo.
+    assert estandarizar_municipio("TEXCOCO") == "TEXCOCO"
+    assert estandarizar_municipio("XOCHIMILCO") == "XOCHIMILCO"
+    assert estandarizar_municipio("TULTITLAN") == "TULTITLAN"
+
+
 def test_estandarizar_resultado_prueba_positivo() -> None:
     assert estandarizar_resultado_prueba("POSITIVO") == "POSITIVO"
     assert estandarizar_resultado_prueba("positivo") == "POSITIVO"
