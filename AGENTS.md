@@ -163,13 +163,18 @@ idéntico al original, no solo "difícil de matar") y documentados con
 - **57 mutantes sin matar en `quality/gates.py`** — el módulo tiene 8 tests
   unitarios pero no property tests; encontrado corriendo `just
   mutation-diff` contra un diff real, no es una estimación.
-- **`pct_municipios_no_catalogados` en rojo permanente** — el gate falla a
-  propósito (98.4% vs 20% de presupuesto) porque el catálogo de municipios
-  está genuinamente incompleto, no por un umbral mal calibrado. Necesita
-  una decisión: asignarle `owner`+fecha como los gates de identidad
-  (ver `quality/gates.py::GOLD_GATES` y ADR-0002), o degradarlo a
-  `severity: "warn"` con un issue abierto que lo rastree. Ninguna de las
-  dos se hizo todavía.
+- **`pct_municipios_no_catalogados` al filo del presupuesto (2026-08-26)** —
+  el catálogo se amplió de 17 a 138 municipios (ADR-0002), lo que bajó el
+  sentinel `"OTROS"` de 98.4% a ~20%, pero el margen contra el 20% de
+  presupuesto quedó tan ajustado (una fracción de un solo registro sobre
+  20,141) que el gate pasa o falla dependiendo de qué alias del catálogo
+  tengan evidencia real en el dataset (ver
+  `cleaning/catalogos.py::_CATALOGO_MUNICIPIO`, entrada "LA MAGDALENA", y
+  la actualización de 2026-08-26 en ADR-0002). Ya se le asignó `owner` y
+  `trend: "decreasing"` en `quality/gates.py::GOLD_GATES` (la decisión que
+  esta misma nota pedía antes) — lo que sigue sin resolver es la causa de
+  fondo: bajar el `"OTROS"` real requiere más alias con evidencia genuina
+  en el Excel, no ajustar el umbral.
 - **Hooks de Antigravity CLI (`.antigravityignore` ya existe, pero sin
   bloqueo real detrás)** — su config vive fuera de este repo
   (`~/.gemini/antigravity-cli/settings.json`, global, no versionado) y su
