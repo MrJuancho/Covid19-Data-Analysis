@@ -208,6 +208,16 @@ _CATALOGO_MUNICIPIO: dict[str, str] = {
     "IZTALAPA": "IZTAPALAPA",
     "IZTALCO": "IZTACALCO",
     "LOS REYES LA PAZ": "LA PAZ",  # cabecera municipal de "La Paz"
+    # "LOS REYES" a secas (sin "LA PAZ"/"ACAQUILPAN") es ambiguo en general
+    # -- existe "Los Reyes" en Coyoacán y "Los Reyes Ixtacala" en
+    # Tlalnepantla además de este -- pero en el dataset real las 6 filas que
+    # llegan a esta forma bare ("EDO. DE MEX- LOS REYES", etc.) vienen todas
+    # de la misma unidad notificante, "HOSPITAL GENERAL DR. GUSTAVO BAZ
+    # PRADA", jurisdicción NEZAHUALCOYOTL -- el mismo hospital/jurisdicción
+    # que en este mismo dataset solo reporta "LOS REYES LA PAZ" y
+    # "LOS REYES ACAQUILPAN" como variantes completas (nunca "Los Reyes" de
+    # Coyoacán ni de Tlalnepantla, fuera de esa jurisdicción). Evidencia
+    # real del Excel, no una suposición.
     "LOS REYES": "LA PAZ",
     "LOS REYES ACAQUILPAN": "LA PAZ",
     "LAPAZ": "LA PAZ",
@@ -220,7 +230,19 @@ _CATALOGO_MUNICIPIO: dict[str, str] = {
     "TLAMANALCO": "TLALMANALCO",
     "TLALMANANCO": "TLALMANALCO",
     "CHINCONCUAC": "CHICONCUAC",
-    "LA MAGDALENA": "LA MAGDALENA CONTRERAS",
+    # "LA MAGDALENA" a secas se quitó de este catálogo (no se agrega alias):
+    # la única fila real del dataset que llega a esta forma bare
+    # ("EDO. DE MEX- LA MAGDALENA") viene del mismo hospital/jurisdicción de
+    # Nezahualcóyotl que sí respalda "LOS REYES" (arriba) -- pero, a
+    # diferencia de "Los Reyes La Paz"/"Los Reyes Acaquilpan", ninguna otra
+    # fila del dataset usa una forma completa tipo "LA MAGDALENA X" que
+    # apunte a qué "La Magdalena" es. "La Magdalena Contreras" es una
+    # alcaldía de CDMX geográficamente lejana de esa jurisdicción de Edomex
+    # oriente, y cuando el dataset sí se refiere a ella lo hace explícito
+    # ("MAGDALENA CONTRERAS", ver abajo) -- que esta fila NO lo diga es
+    # evidencia en contra, no a favor. Con una sola fila y sin corroboración
+    # geográfica real, se prefiere que caiga en OTROS a clasificarla con
+    # confianza a un municipio que podría ser el incorrecto.
     "MAGDALENA CONTRERAS": "LA MAGDALENA CONTRERAS",
     "ALCALDIA COYOACAN": "COYOACAN",
     "ALCALDIA IZTACALCO": "IZTACALCO",

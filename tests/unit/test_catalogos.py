@@ -67,6 +67,28 @@ def test_estandarizar_municipio_alias_corto_de_nombre_oficial_largo() -> None:
     assert estandarizar_municipio("COACALCO") == "COACALCO DE BERRIOZABAL"
 
 
+def test_estandarizar_municipio_los_reyes_bare_respaldado_por_jurisdiccion() -> None:
+    # "LOS REYES" a secas (sin "LA PAZ"/"ACAQUILPAN") mapea a "LA PAZ" --
+    # respaldado por evidencia real del dataset: las 6 filas que llegan a
+    # esta forma vienen todas del mismo hospital/jurisdicción
+    # (Nezahualcóyotl) que en este mismo Excel solo reporta "LOS REYES LA
+    # PAZ" / "LOS REYES ACAQUILPAN" como variantes completas (ver
+    # comentario en _CATALOGO_MUNICIPIO).
+    assert estandarizar_municipio("LOS REYES") == "LA PAZ"
+
+
+def test_estandarizar_municipio_la_magdalena_bare_sin_respaldo_es_otros() -> None:
+    # A diferencia de "LOS REYES" (arriba), "LA MAGDALENA" a secas NO tiene
+    # respaldo real en el dataset para asumir "LA MAGDALENA CONTRERAS" (una
+    # alcaldía de CDMX lejana de la jurisdicción de Edomex oriente de la
+    # única fila real que llega a esta forma) -- se prefiere OTROS a
+    # clasificar con confianza a un municipio que podría ser el incorrecto.
+    assert estandarizar_municipio("LA MAGDALENA") == "OTROS"
+    # "MAGDALENA CONTRERAS" (sin "LA") sigue siendo un alias explícito y sí
+    # respaldado -- es simplemente la forma completa sin el artículo.
+    assert estandarizar_municipio("MAGDALENA CONTRERAS") == "LA MAGDALENA CONTRERAS"
+
+
 def test_estandarizar_municipio_digitos_sueltos_de_captura() -> None:
     # Artefactos de captura en la hoja de cálculo (ej. un número de fila
     # pegado al texto).
