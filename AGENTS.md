@@ -363,3 +363,117 @@ sistema, no de que falte un modelo más capaz o un rol adicional. Antes de
 invocar un subagente, pregúntate qué verificación o qué lectura
 independiente estás comprando con ese contexto limpio -- si la respuesta es
 "ninguna en particular", no lo invoques.
+
+### Aislamiento de roles: worktrees separados (Paso 5)
+
+**Incidente real, no hipotético**: durante el piloto del catálogo de
+municipios, `reviewer` y `data-auditor` corrieron en paralelo sobre el
+mismo working tree (sin worktrees separados). `data-auditor` necesitaba
+comparar `main` contra la rama del cambio, así que hizo `git checkout main`
+y de vuelta a media tarea -- mientras tanto, `reviewer` estaba inspeccionando
+ese mismo árbol. `reviewer` reportó que el repositorio "cambió de rama
+solo", con `data/gold/*.parquet` apareciendo y desapareciendo sin
+commitear, y archivos de scratchpad que él no había creado. No fue una
+inyección ni un comportamiento malicioso -- fue una colisión de
+concurrencia sobre un recurso compartido (el working tree) que ningún rol
+sabía que otro estaba usando al mismo tiempo.
+
+`reviewer` manejó bien la parte de seguridad (trató todo lo inesperado como
+datos no confiables, nunca como instrucciones, y no ejecutó nada del
+scratchpad ajeno) -- pero su revisión operó sobre un árbol inestable
+mientras tanto, lo cual pudo haber afectado lo que alcanzó a leer.
+
+**Regla**: cada rol de verificación trabaja en su propio `git worktree`.
+Claude Code lo soporta nativamente (`claude -w <nombre>` crea un worktree
+para la sesión). En concreto:
+
+- `generator` puede seguir usando el árbol principal -- es el único rol con
+  permiso de escritura, así que no hay otro proceso compitiendo por ese
+  árbol mientras él trabaja solo.
+- `reviewer` y `data-auditor` **nunca** deben inspeccionar un árbol que otro
+  proceso (`generator` corriendo el pipeline, otro rol de verificación
+  cambiando de rama) esté modificando al mismo tiempo. Si van a correr en
+  paralelo entre sí o junto con `generator`, cada uno necesita su propio
+  worktree.
+- Si un rol de verificación detecta, a medio trabajo, que el árbol cambió
+  bajo sus pies (una rama distinta a la esperada, archivos que aparecen o
+  desaparecen sin que él los haya tocado), debe **abortar y reportarlo**,
+  no seguir adelante y presentar resultados medidos sobre un estado
+  inconsistente como si fueran confiables.
+
+`just worktree-revision <nombre>` crea un worktree nuevo, en el mismo
+commit que el árbol principal pero con HEAD *detached* (git no permite la
+misma rama activa en dos worktrees a la vez), listo para que un rol de
+verificación trabaje ahí sin interferir con el árbol principal ni con
+otros roles. `just worktree-limpiar <nombre>` lo elimina cuando el rol
+termina. Verificado manualmente: `git worktree add --detach` deja el
+código exactamente como está en el commit actual, `uv run`/`just doctor`/
+`just gauntlet-fast` funcionan ahí con su propio entorno resuelto por
+`uv`, y al limpiar el worktree el árbol principal queda intacto.
+
+### Property tests: muestrea del dominio real, no de una lista a mano (Paso 5)
+
+**Ha pasado dos veces, no una.** En `tests/property/test_pii_property.py`
+(Paso 1), el property test de colisiones de `generar_hash_pii` no lograba
+encontrar por generación aleatoria el contraejemplo del defecto real de
+concatenación sin delimitador -- por eso ese defecto terminó documentado
+con un test *dirigido* y determinista (`test_colision_por_concatenacion_sin_delimitador`,
+`xfail(strict=True)`) en vez de con el property test en sí: la estrategia
+aleatoria no alcanzaba el caso, así que hubo que probarlo a mano.
+
+En `cleaning/catalogos.py` (Paso 5, piloto del catálogo de municipios), el
+property test de la limpieza de prefijo de entidad usaba
+`st.sampled_from(["IXTAPALUCA", "TOLUCA", "LERMA"])` -- 3 municipios de los
+138 reales, ninguno empezando con "X". Hypothesis **nunca** podía generar
+el caso que rompía (`XALATLACO`, `XOCHIMILCO`, `XONACATLAN`) porque el
+espacio de búsqueda lo excluía por construcción, no por mala suerte. El
+test usaba la maquinaria de property-based testing pero medía una fracción
+artificialmente segura del comportamiento real. Ampliar la estrategia a
+`st.sampled_from(_CATALOGO_MUNICIPIO.values())` (las 138 entradas reales)
+tampoco bastó por sí solo: con el `max_examples` por defecto de Hypothesis
+(100) contra un dominio de ~2600 combinaciones (18 sinónimos × 138
+municipios), la muestra aleatoria seguía sin tropezar con el caso de forma
+confiable -- hubo que fijar `max_examples` explícitamente por encima del
+tamaño del dominio (`tests/property/test_catalogos_property.py`,
+`_MAX_EXAMPLES_PRODUCTO_COMPLETO`) para que el test lo encontrara siempre,
+no a veces.
+
+**Reglas, con los dos incidentes de arriba como evidencia**:
+
+1. **Muestrea del dominio real, no de una lista escrita a mano.** Si existe
+   un catálogo, una constante, un enum o cualquier colección ya definida en
+   el código de producción, la estrategia debe muestrear de ahí
+   (`st.sampled_from(CONSTANTE_REAL)`), no de una lista nueva e
+   independiente que alguien tecleó al escribir el test. Una lista a mano
+   es, en la práctica, un conjunto de ejemplos fijos disfrazado de
+   property test -- pierde justo la propiedad que hace valioso el
+   property-based testing (explorar casos que nadie pensó a mano).
+2. **Verifica que `max_examples` cubra el tamaño del dominio.** Si el
+   espacio de búsqueda es `|A| × |B|` (o cualquier producto de estrategias
+   `sampled_from`), el default de Hypothesis (100 ejemplos) es insuficiente
+   para casi cualquier combinación no trivial. Calcula el tamaño real del
+   dominio y fija `max_examples` por encima, con un comentario que explique
+   por qué (ver el ejemplo de `catalogos.py` arriba).
+3. **Un property test cuya estrategia no puede alcanzar el contraejemplo es
+   un test que siempre pasa.** Tiene menos poder de detección del que
+   aparenta, y ese hueco no se nota mirando el test -- solo se nota cuando
+   alguien (`reviewer`, mutation testing, o el propio dato real) encuentra
+   el caso que la estrategia nunca iba a generar.
+4. **Antes de dar por bueno un property test nuevo, pregúntate: ¿existe
+   algún input válido que esta estrategia NO puede generar?** Si la
+   respuesta es sí, o justificas explícitamente por qué está bien excluirlo
+   (como el `assume`/filtro documentado en varios tests de
+   `test_pii_property.py`), o amplías la estrategia.
+
+**Auditoría del resto de `tests/property/` (Paso 5, hecha, no exhaustivamente
+corregida)**: se revisaron los cuatro archivos existentes buscando el mismo
+patrón. `test_fechas_property.py::TEXTOS_CATEGORICOS` también es una lista
+fija de 6 strings, pero **no** es el mismo defecto: `corregir_resultado_fecha_intercambiados`
+solo distingue "texto que no parsea como fecha" de "texto que sí parsea
+como fecha" -- no le importa el valor categórico específico, así que
+cualquier string no-fecha representativo cubre la propiedad igual de bien.
+`test_demografia_property.py` y `test_analytics_demografia_property.py` no
+usan listas fijas de un dominio cerrado (usan `st.integers` sobre rangos
+numéricos genuinos). No se encontró ninguna otra instancia real del
+problema -- si aparece una nueva, repórtala igual que estas dos, no la
+arregles calladamente en el mismo commit de otra cosa.

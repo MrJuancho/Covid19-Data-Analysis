@@ -32,6 +32,9 @@ dist/
 mutants/
 .hypothesis/
 
+# worktrees de aislamiento para reviewer/data-auditor (just worktree-revision)
+.worktrees/
+
 # Pipeline output (generated, not source)
 data/silver/*
 !data/silver/.gitkeep

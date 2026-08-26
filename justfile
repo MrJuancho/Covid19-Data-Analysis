@@ -167,3 +167,21 @@ doctor:
 
 clean:
     rm -rf mutants/ .hypothesis/ .mutmut-cache .coverage htmlcov/
+
+# ---------------------------------------------------------------
+# Aislamiento de roles de verificación (Paso 5)
+# ---------------------------------------------------------------
+
+# Crea un worktree aparte, en el commit actual (detached, no comparte rama
+# con el árbol principal -- git no permite la misma rama en dos worktrees a
+# la vez), para que `reviewer`/`data-auditor` trabajen sin interferir con
+# `generator` ni entre sí. Ver AGENTS.md, "Aislamiento de roles" -- nace de
+# un incidente real: dos roles de verificación corriendo en paralelo sobre
+# el mismo árbol, uno cambiando de rama mientras el otro leía.
+worktree-revision nombre:
+    git worktree add --detach ".worktrees/{{nombre}}" HEAD
+    @echo "Worktree listo en .worktrees/{{nombre}} (commit: $(git rev-parse --short HEAD))"
+
+# Elimina el worktree de revisión cuando el rol termina.
+worktree-limpiar nombre:
+    git worktree remove ".worktrees/{{nombre}}"
