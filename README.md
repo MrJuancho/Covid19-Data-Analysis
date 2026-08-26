@@ -146,7 +146,7 @@ El desarrollo de este proyecto se rigió bajo la metodología **Spec-Kit** y la 
 
 1. **Vulnerabilidad por Edad:** La tasa de positividad aumenta de forma consistente con la edad, de **21.9%** en menores de 18 años hasta **42.4%** en adultos de 60+ años (`metricas_demografia.parquet`, agrupado por `grupo_edad_ui`). Remedido tras corregir un defecto de parseo en `cleaning/demografia.py` (edades de bebé en texto libre y fuga de fecha al campo edad, ver ADR-0002); el movimiento fue de centésimas de punto en las cifras publicadas, pero reacomodó de forma visible la distribución interna del grupo pediátrico (53 registros migraron del bin "2-11" al "0-1").
 2. **Severidad y Hospitalización:** El **61.4%** de los casos positivos confirmados registran estatus `HOSPITALIZADO`, reflejando el rol del hospital como centro de reconversión para casos moderados y severos.
-3. **Cobertura del Catálogo Geográfico:** El catálogo cerrado de municipios (`cleaning/catalogos.py`) solo reconoce nombres de la ZMVM oriente; el **98.4%** de los registros no coincide con ninguna entrada y se agrega bajo el municipio sentinel `"OTROS"` (`distribucion_geografica.parquet`). Nezahualcóyotl (266 casos) y Ecatepec (16) son los únicos municipios catalogados con presencia notable — ampliar el catálogo es una mejora futura documentada, no una limitación silenciosa del pipeline.
+3. **Cobertura del Catálogo Geográfico:** El catálogo de municipios (`cleaning/catalogos.py`) se amplió de 17 nombres (solo ZMVM oriente) a los 138 municipios/alcaldías oficiales de CDMX + Estado de México (fuente: `mapa_mexico/Division_Municipal_Mexico_2010.shp` de INEGI, el mismo shapefile que ya usa el mapa del tablero), sumado a un paso de limpieza que quita el prefijo/sufijo de entidad ("EDO. DE MEX.", "CDMX", "CD DE MEX", etc., con y sin puntuación) y ~40 alias explícitos de abreviaturas/typos/nombres coloquiales encontrados iterando contra el Excel real. El sentinel `"OTROS"` bajó de **98.4%** a **19.999%** de los registros (`distribucion_geografica.parquet`; el presupuesto del gate `pct_municipios_no_catalogados` es 20%, así que el margen es de apenas ~2 registros sobre 20,141 -- deliberadamente documentado así de ajustado, no redondeado a la baja). El piso no baja más porque ~19.8% de los registros no traen ningún dato de municipio en la fuente (campo vacío o literalmente `"OTROS"`), más un residuo de residencias genuinamente fuera de la zona de influencia (otros estados, un registro en el extranjero) que el catálogo correctamente no absorbe. Con la limpieza de prefijo aplicada, Nezahualcóyotl (14,539 casos) y Chimalhuacán (690) son ahora los municipios catalogados con mayor presencia, muy por encima del recuento anterior (266 y 16) que solo contaba coincidencias exactas sin el nombre de la entidad pegado.
 4. **Derechohabiencia:** El **99.99%** de los registros no tiene derechohabiencia formal capturada en la fuente (`NINGUNA`, `metricas_derechohabiencia.parquet`), consistente con el perfil de un hospital general de la red pública sin aseguradora privada documentada.
 
 ---
@@ -263,7 +263,7 @@ Covid19-Data-Analysis/
 
 <div align="center">
 
-**Desarrollado con altos estándares de Ingeniería de Datos y Rigor Epidemiológico.**  
+**Desarrollado con altos estándares de Ingeniería de Datos y Rigor Epidemiológico.**
 *Gobernado bajo la metodología Spec-Kit (Dual Agent SDD: Gemini Architect & Claude Code Developer).*
 
 </div>
