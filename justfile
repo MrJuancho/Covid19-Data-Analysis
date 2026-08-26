@@ -182,6 +182,13 @@ worktree-revision nombre:
     git worktree add --detach ".worktrees/{{nombre}}" HEAD
     @echo "Worktree listo en .worktrees/{{nombre}} (commit: $(git rev-parse --short HEAD))"
 
-# Elimina el worktree de revisión cuando el rol termina.
+# Elimina el worktree de revisión cuando el rol termina. --force porque
+# `uv sync`/`just doctor` dentro del worktree pueden dejar archivos sin
+# trackear (uv.lock regenerado, .venv/) que `git worktree remove` sin
+# forzar rechaza borrar -- es seguro forzarlo aquí porque estos worktrees
+# son desechables por diseño: reviewer/data-auditor nunca escriben código
+# fuente ahí (no tienen Edit/Write), así que no hay nada de valor que
+# perder. Verificado: sin --force, `git worktree remove` falla en cuanto
+# `uv sync` toca uv.lock dentro del worktree.
 worktree-limpiar nombre:
-    git worktree remove ".worktrees/{{nombre}}"
+    git worktree remove --force ".worktrees/{{nombre}}"
