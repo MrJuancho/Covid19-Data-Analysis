@@ -1,4 +1,6 @@
 from covid_analytics.cleaning.catalogos import (
+    _CATALOGO_MUNICIPIO,
+    _SINONIMOS_ENTIDAD,
     estandarizar_estatus_paciente,
     estandarizar_municipio,
     estandarizar_resultado_prueba,
@@ -70,6 +72,38 @@ def test_estandarizar_municipio_digitos_sueltos_de_captura() -> None:
     # pegado al texto).
     assert estandarizar_municipio("CHIMALHUACAN5") == "CHIMALHUACAN"
     assert estandarizar_municipio("CHA0LCO") == "CHALCO"
+
+
+def test_estandarizar_municipio_prefijo_ambiguo_no_corta_residuo_invalido() -> None:
+    # Hallazgo de reviewer/data-auditor: "EDO DE MEX" (10 caracteres) calza
+    # como prefijo de "EDO DE MEXALATLACO" porque la X inicial de XALATLACO
+    # completa el patrón por accidente -- deja el residuo INVALIDO
+    # "ALATLACO" en vez de probar el sinónimo más corto "EDO DE ME" (9
+    # caracteres), que sí deja el residuo correcto "XALATLACO". Mismo
+    # patrón con cualquier municipio real que empiece con "X" (Xochimilco,
+    # Xonacatlán) -- los tres son municipios reales del Estado de México.
+    assert estandarizar_municipio("EDO DE MEXALATLACO") == "XALATLACO"
+    assert estandarizar_municipio("EDO DE MEXOCHIMILCO") == "XOCHIMILCO"
+    assert estandarizar_municipio("EDO DE MEXONACATLAN") == "XONACATLAN"
+    assert estandarizar_municipio("EDO. DE MEXALATLACO") == "XALATLACO"
+
+
+def test_estandarizar_municipio_ningun_sinonimo_x_municipio_pegado_produce_otros() -> None:
+    # Barrido sistemático: para cada sinónimo de entidad y cada municipio
+    # real del catálogo, pegar sinónimo+municipio (sin separador, el mismo
+    # patrón real que "EDO. DE MEXNEZAHUALCOYOTL") debe resolver siempre al
+    # municipio correcto -- nunca a OTROS ni a otro municipio distinto. Esto
+    # habría atrapado el caso de las X (Xalatlaco/Xochimilco/Xonacatlán) sin
+    # tener que pensarlo a mano, y sigue vigente para cualquier municipio
+    # que se agregue al catálogo en el futuro.
+    municipios = sorted(set(_CATALOGO_MUNICIPIO.values()))
+    fallos = [
+        (sinonimo, municipio)
+        for sinonimo in _SINONIMOS_ENTIDAD
+        for municipio in municipios
+        if estandarizar_municipio(f"{sinonimo}{municipio}") != municipio
+    ]
+    assert fallos == []
 
 
 def test_estandarizar_municipio_bulk_import_del_shapefile() -> None:
