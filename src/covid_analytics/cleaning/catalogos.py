@@ -338,18 +338,46 @@ _SINONIMOS_ENTIDAD: tuple[str, ...] = tuple(
 )
 
 
+def _candidatos_sin_prefijo_entidad(texto_limpio: str) -> list[str]:
+    """Todos los residuos posibles de quitar, del inicio o del final de
+    `texto_limpio`, un sinónimo de `_SINONIMOS_ENTIDAD` -- puede haber más de
+    un candidato cuando el nombre real del municipio empieza o termina con
+    las mismas letras con las que termina/empieza un sinónimo más largo (ej.
+    "EDO DE MEXALATLACO": tanto "EDO DE MEX" (10 caracteres) como el más
+    corto "EDO DE ME" (9) calzan como prefijo, dejando "ALATLACO" y
+    "XALATLACO" respectivamente -- solo el segundo es un municipio real,
+    Xalatlaco). Se devuelven en el mismo orden que `_SINONIMOS_ENTIDAD` (más
+    largo primero); quien llama decide cuál usar."""
+    candidatos = []
+    for sinonimo in _SINONIMOS_ENTIDAD:
+        if texto_limpio.startswith(sinonimo):
+            candidatos.append(texto_limpio[len(sinonimo) :].strip())
+        if texto_limpio.endswith(sinonimo):
+            candidatos.append(texto_limpio[: -len(sinonimo)].strip())
+    return candidatos
+
+
 def _quitar_prefijo_entidad(texto_limpio: str) -> str:
     """Quita, si está presente, un sinónimo de `_SINONIMOS_ENTIDAD` al
     inicio o al final de `texto_limpio` (ya sin puntuación ni dígitos, ver
     `_quitar_puntuacion_y_digitos`). No requiere espacio entre el sinónimo y
     el resto -- el dato crudo a veces pega el nombre del municipio
     directamente al de la entidad sin separador ("EDO DE MEXNEZAHUALCOYOTL",
-    ya sin puntuación), y `str.startswith`/`str.endswith` lo cubren igual."""
-    for sinonimo in _SINONIMOS_ENTIDAD:
-        if texto_limpio.startswith(sinonimo):
-            return texto_limpio[len(sinonimo) :].strip()
-        if texto_limpio.endswith(sinonimo):
-            return texto_limpio[: -len(sinonimo)].strip()
+    ya sin puntuación), y `str.startswith`/`str.endswith` lo cubren igual.
+
+    Cuando el texto admite más de un candidato (ver
+    `_candidatos_sin_prefijo_entidad`), se prefiere el primero cuyo residuo
+    resuelve a una entrada real de `_INDICE_MUNICIPIO` -- elegir solo por
+    longitud del sinónimo (probar primero el más largo y quedarse con el
+    primero que calce, sin más) puede cortar de más cuando la letra inicial
+    o final del municipio completa por accidente un sinónimo más largo. Si
+    ningún candidato resuelve a un municipio real, no se adivina: se
+    devuelve el texto intacto (el lookup posterior en `_INDICE_MUNICIPIO`
+    cae a `OTROS` de todas formas)."""
+    candidatos = _candidatos_sin_prefijo_entidad(texto_limpio)
+    for candidato in candidatos:
+        if candidato in _INDICE_MUNICIPIO:
+            return candidato
     return texto_limpio
 
 
