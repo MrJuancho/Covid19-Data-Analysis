@@ -30,7 +30,23 @@ GOLD_GATES: dict[str, dict[str, object]] = {
     # Calidad de datos
     "edad_fuera_de_rango_biologico": {"max": 0},  # pasa por construcción (demografia.py)
     "pct_edad_sentinel": {"max": 0.02, "trend": "decreasing"},
-    "pct_municipios_no_catalogados": {"max": 0.20},  # 0.984 hoy -> FALLA a propósito
+    # Deuda documentada, mismo patrón que los gates de identidad de arriba.
+    # El catálogo de municipios se amplió de 17 a 138 nombres (INEGI) y de
+    # 98.4% a ~20% de OTROS (ver ADR-0002), pero el margen contra el 20% de
+    # presupuesto es de un solo registro sobre 20,141 -- cualquier alias
+    # nuevo que se quite (por falta de evidencia real, ver
+    # cleaning/catalogos.py::_CATALOGO_MUNICIPIO, entrada "LA MAGDALENA") o
+    # cualquier residencia adicional que caiga en OTROS puede tumbar el gate
+    # sin que el catálogo en sí haya empeorado -- de hecho ya lo tumbó una
+    # vez (2026-08-26, ver historial de commits). No se sube el `max`: es
+    # la fragilidad real del margen, no un techo mal calibrado. Piso
+    # conocido: ~19.8% de los registros no traen ningún dato de municipio en
+    # la fuente (campo vacío o literalmente "OTROS").
+    "pct_municipios_no_catalogados": {
+        "max": 0.20,
+        "owner": "epidemiologia",
+        "trend": "decreasing",
+    },
     "pct_derechohabiencia_ninguna": {"max": 0.95, "severity": "warn"},
     # Reproducibilidad -- NO se evalúa desde un solo DataFrame: compara dos
     # corridas completas del pipeline (ver `covid_analytics.quality.determinismo`).

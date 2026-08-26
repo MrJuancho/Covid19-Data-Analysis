@@ -129,3 +129,14 @@ clínica/epidemiológica, no técnica. Hasta que se decida, ese presupuesto tien
   corridas del mismo Excel) antes de publicar — el acoplamiento documentado aquí es evidencia de
   que este pipeline tiene más interdependencias entre módulos de las que sugiere su separación en
   archivos.
+
+### Actualización (2026-08-26)
+
+La nota de arriba sobre `pct_municipios_no_catalogados` (98.4%, catálogo de 17 municipios) describe
+el estado en la fecha original de este ADR, no el estado actual — se deja intacta por ser registro
+histórico, pero ya no es una afirmación vigente. El catálogo se amplió a 138 municipios/alcaldías
+(ver README, sección de hallazgos del tablero) y el sentinel `"OTROS"` bajó a ~20% de los
+registros. El gate sigue siendo deuda documentada, no resuelta: ahora el margen contra el
+presupuesto de 20% es de una fracción de un solo registro sobre 20,141 (ver `owner`/`trend` en
+`gates.py::GOLD_GATES`), lo bastante ajustado como para que un solo alias del catálogo sin
+evidencia real en el dataset (agregado o quitado) mueva el gate de lado.
