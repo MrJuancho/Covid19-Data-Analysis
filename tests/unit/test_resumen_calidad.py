@@ -1,3 +1,5 @@
+from datetime import UTC
+
 from covid_analytics.models import construir_resumen_calidad
 
 
@@ -46,3 +48,59 @@ def test_construir_resumen_calidad_ninguna_metrica_es_nula() -> None:
 
     for valor in resumen.model_dump().values():
         assert valor is not None
+
+
+def test_construir_resumen_calidad_fechas_anomalas_por_defecto_es_cero() -> None:
+    resumen = construir_resumen_calidad(
+        filas_leidas_bronze_seguimiento=1,
+        filas_leidas_bronze_nominal=1,
+        registros_hasheados=1,
+        cruces_exitosos=1,
+        registros_huerfanos=0,
+        correcciones_columnas_intercambiadas=0,
+        colisiones_llave_sintetica=0,
+    )
+
+    assert resumen.fechas_anomalas_fuera_ventana == 0
+
+
+def test_construir_resumen_calidad_con_un_solo_registro_huerfano_da_cien_por_ciento() -> None:
+    resumen = construir_resumen_calidad(
+        filas_leidas_bronze_seguimiento=1,
+        filas_leidas_bronze_nominal=0,
+        registros_hasheados=1,
+        cruces_exitosos=0,
+        registros_huerfanos=1,
+        correcciones_columnas_intercambiadas=0,
+        colisiones_llave_sintetica=0,
+    )
+
+    assert resumen.porcentaje_huerfanos == 1.0
+
+
+def test_construir_resumen_calidad_con_un_solo_cruce_exitoso_da_cero_huerfanos() -> None:
+    resumen = construir_resumen_calidad(
+        filas_leidas_bronze_seguimiento=1,
+        filas_leidas_bronze_nominal=1,
+        registros_hasheados=1,
+        cruces_exitosos=1,
+        registros_huerfanos=0,
+        correcciones_columnas_intercambiadas=0,
+        colisiones_llave_sintetica=0,
+    )
+
+    assert resumen.porcentaje_huerfanos == 0.0
+
+
+def test_construir_resumen_calidad_timestamp_es_utc() -> None:
+    resumen = construir_resumen_calidad(
+        filas_leidas_bronze_seguimiento=0,
+        filas_leidas_bronze_nominal=0,
+        registros_hasheados=0,
+        cruces_exitosos=0,
+        registros_huerfanos=0,
+        correcciones_columnas_intercambiadas=0,
+        colisiones_llave_sintetica=0,
+    )
+
+    assert resumen.timestamp_ejecucion.tzinfo == UTC

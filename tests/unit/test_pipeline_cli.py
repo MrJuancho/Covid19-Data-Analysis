@@ -30,6 +30,16 @@ def test_parsear_argumentos_rechaza_layer_invalido() -> None:
         _parsear_argumentos(["--excel-path", "archivo.xlsx", "--layer", "bronze"])
 
 
+@pytest.mark.parametrize("layer", ["silver", "gold"])
+def test_parsear_argumentos_acepta_los_choices_documentados_de_layer(layer: str) -> None:
+    # El default ("silver") nunca pasa por la validación de `choices` de argparse
+    # -- solo un valor pasado explícito la ejercita. Sin este test, un typo de
+    # mayúsculas en `choices=["silver", "gold"]` pasaba inadvertido.
+    args = _parsear_argumentos(["--excel-path", "archivo.xlsx", "--layer", layer])
+
+    assert args.layer == layer
+
+
 def test_main_excel_inexistente_retorna_1_sin_traceback(capsys: pytest.CaptureFixture[str]) -> None:
     codigo = main(["--excel-path", "no_existe_este_archivo.xlsx"])
 
@@ -37,6 +47,9 @@ def test_main_excel_inexistente_retorna_1_sin_traceback(capsys: pytest.CaptureFi
     assert codigo == 1
     assert salida.err.startswith("Error ejecutando el pipeline:")
     assert "Traceback" not in salida.err
+    # El mensaje debe nombrar la excepción real, no un placeholder -- confirma
+    # que `main` propaga `type(exc).__name__`, no un valor fijo.
+    assert "FileNotFoundError" in salida.err
 
 
 def test_main_ejecuta_pipeline_completo_y_retorna_0(tmp_path: Path) -> None:
