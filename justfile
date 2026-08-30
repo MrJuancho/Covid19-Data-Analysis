@@ -24,8 +24,15 @@ gauntlet-fast *files:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -z "{{files}}" ]; then
-        targets=$(git diff --name-only --diff-filter=d HEAD -- \
-            'src/covid_analytics/**/*.py' 'tests/**/*.py' 2>/dev/null || true)
+        # Sin ':(glob)', git no le da significado especial a '**': el patrón
+        # exige un '/' literal entre '**' y '*.py', así que un archivo
+        # directamente bajo el paquete (__init__.py, models.py, pipeline.py)
+        # no tiene ese '/' y NO matchea -- quedaba fuera de ruff/mypy en
+        # silencio desde que existe el proyecto (ver ADR-0005). Se pide el
+        # árbol completo a git y se filtra la extensión afuera, sin depender
+        # de la semántica de wildmatch.
+        targets=$(git diff --name-only --diff-filter=d HEAD -- src tests 2>/dev/null \
+            | grep '\.py$' || true)
     else
         targets="{{files}}"
     fi
@@ -41,6 +48,24 @@ gauntlet-fast *files:
 
 # Cierre de slice — antes de commit. Objetivo: < 2min
 gauntlet: gauntlet-fast
+    uv run ruff format --check src tests
+    uv run lint-imports
+    uv run pytest tests/unit tests/integration tests/property --cov=src --cov-fail-under=90
+
+# Pre-merge en CI -- corre TODO el árbol siempre, nunca acotado a un diff.
+# `gauntlet-fast` calcula su diff contra HEAD (pensado para el hook local,
+# sobre cambios sin commitear en el working tree); en un checkout limpio de
+# CI ese diff está vacío por construcción -- no hay ninguna diferencia entre
+# el working tree y HEAD justo después de `actions/checkout`, sin importar
+# cuánto cambió el PR contra `main`. Invocar `gauntlet-fast` sin argumentos
+# ahí haría que ruff/mypy nunca corrieran, con "Sin cambios .py que
+# revisar." y exit 0 -- el mismo patrón de compuerta en verde sin haber
+# verificado nada (ver ADR-0005). El único job de CI que debe llamar a este
+# recipe, no a `gauntlet`, es `verificacion` en
+# `.github/workflows/guantelete.yml`.
+gauntlet-ci:
+    uv run ruff check src tests
+    uv run mypy --strict src
     uv run ruff format --check src tests
     uv run lint-imports
     uv run pytest tests/unit tests/integration tests/property --cov=src --cov-fail-under=90
@@ -70,8 +95,14 @@ mutation module:
 mutation-diff:
     #!/usr/bin/env bash
     set -euo pipefail
-    mods=$(git diff --name-only --diff-filter=d origin/main...HEAD -- 'src/covid_analytics/**/*.py' \
-           | sed 's|src/||; s|/|.|g; s|\.py$||; s|\.__init__$||' | sort -u)
+    # Mismo problema de wildmatch que en gauntlet-fast (ver comentario ahí):
+    # sin ':(glob)', 'src/covid_analytics/**/*.py' no matcheaba ningún .py
+    # directamente bajo el paquete -- __init__.py, models.py y pipeline.py
+    # incluidos -- así que también se saltaba mutation-diff en silencio.
+    # Filtrando la extensión afuera de git en vez de con el pathspec.
+    mods=$(git diff --name-only --diff-filter=d origin/main...HEAD -- src \
+           | grep '\.py$' \
+           | sed 's|src/||; s|/|.|g; s|\.py$||; s|\.__init__$||' | sort -u || true)
     if [ -z "$mods" ]; then echo "Sin módulos modificados."; exit 0; fi
     for m in $mods; do
         # covid_analytics/__init__.py (el paquete raíz) colapsa a "covid_analytics"
