@@ -28,7 +28,7 @@ gauntlet-fast *files:
         # exige un '/' literal entre '**' y '*.py', así que un archivo
         # directamente bajo el paquete (__init__.py, models.py, pipeline.py)
         # no tiene ese '/' y NO matchea -- quedaba fuera de ruff/mypy en
-        # silencio desde que existe el proyecto (ver ADR-0004). Se pide el
+        # silencio desde que existe el proyecto (ver ADR-0005). Se pide el
         # árbol completo a git y se filtra la extensión afuera, sin depender
         # de la semántica de wildmatch.
         targets=$(git diff --name-only --diff-filter=d HEAD -- src tests 2>/dev/null \
@@ -60,7 +60,7 @@ gauntlet: gauntlet-fast
 # cuánto cambió el PR contra `main`. Invocar `gauntlet-fast` sin argumentos
 # ahí haría que ruff/mypy nunca corrieran, con "Sin cambios .py que
 # revisar." y exit 0 -- el mismo patrón de compuerta en verde sin haber
-# verificado nada (ver ADR-0004). El único job de CI que debe llamar a este
+# verificado nada (ver ADR-0005). El único job de CI que debe llamar a este
 # recipe, no a `gauntlet`, es `verificacion` en
 # `.github/workflows/guantelete.yml`.
 gauntlet-ci:

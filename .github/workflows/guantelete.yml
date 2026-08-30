@@ -45,7 +45,7 @@ jobs:
 
       # gauntlet-ci = ruff check + mypy --strict sobre TODO el árbol (no el
       # diff acotado de gauntlet-fast/gauntlet -- en un checkout limpio de CI
-      # ese diff está siempre vacío, ver justfile y ADR-0004) + ruff format
+      # ese diff está siempre vacío, ver justfile y ADR-0005) + ruff format
       # --check + lint-imports + tests/unit+integration+property con
       # cobertura ≥90%.
       - name: just gauntlet-ci

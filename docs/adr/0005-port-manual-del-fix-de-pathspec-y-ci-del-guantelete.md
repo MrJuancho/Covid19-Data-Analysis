@@ -1,4 +1,4 @@
-# ADR-0004: Port manual del fix de pathspec y CI del guantelete desde `gauntlet-template`
+# ADR-0005: Port manual del fix de pathspec y CI del guantelete desde `gauntlet-template`
 
 **Estado:** Aceptado
 **Fecha:** 2026-08-30
@@ -8,17 +8,22 @@ anotada como deuda separada. Esta ADR cierra esa deuda: porta a mano, desde
 `~/proyectos/gauntlet-template` (rama `main`, tags `v1.4.1` y `v1.5.0`), los dos fixes que ese
 repo ya tiene publicados para el mismo patrón de bug.
 
+**Nota de numeración:** existe una ADR-0004 real y anterior a esta (`docs/adr/0004-adopcion-del-template.md`, PR #3, `docs/adr-0004-rechazo-adopcion-template`, abierta desde 2026-08-27) que
+investiga a fondo, con `copier update` corrido de verdad sobre copias desechables, por qué este
+repo no puede adoptar `copier update`. Esta ADR **no repite esa investigación** -- la referencia y
+se limita al port puntual de dos fixes. Si tu sesión ve esta ADR sin ver la 0004 en el árbol, es
+porque su PR todavía no mergeó a `main`; no es un número libre para reusar.
+
 ## Por qué "portar a mano" y no `copier update`
 
 Covid19-Data-Analysis es el proyecto de referencia **del cual se extrajo** `gauntlet-template` —
 es anterior a la plantilla, no un proyecto generado por ella. No existe `.copier-answers.yml` en
-este repo, y nunca existió: el arnés del guantelete se retrofiteó a mano sobre un proyecto que ya
-tenía ~20k líneas. `copier update` no tiene con qué operar aquí — no hay respuesta de Copier que
-diga de qué versión de la plantilla viene este árbol, así que no hay diff de plantilla que
-aplicar. **Para que ninguna sesión futura pierda tiempo buscando `copier update` en este repo**:
-no aplica, no va a aplicar mientras este repo no se regenere desde el template (lo cual no está
-planeado), y el mecanismo correcto para traer un fix de `gauntlet-template` hacia acá es leer el
-`justfile`/workflow de origen y adaptar los nombres a mano, como se hizo en esta sesión.
+este repo. La razón completa, con evidencia de dos corridas reales de `copier update` sobre
+copias desechables (`_commit: v1.1.1` y `_commit: v1.2.0`, ambas con sobrescrituras silenciosas de
+código de dominio real), está en ADR-0004 -- no se repite aquí. Lo que sí importa para esta ADR:
+`copier update` no tiene con qué operar en este árbol, y el mecanismo correcto para traer un fix
+de `gauntlet-template` hacia acá es leer el `justfile`/workflow de origen y adaptar los nombres a
+mano, como se hizo en esta sesión.
 
 ## Cambio 1: pathspec `**/*.py` sin `:(glob)` (`justfile`, `gauntlet-fast` y `mutation-diff`)
 
@@ -123,6 +128,22 @@ hallazgos nuevos — consistente con la auditoría de contenido de ADR-0003, que
 estas mismas herramientas por invocación directa y tampoco encontró nada. `just gauntlet-ci`
 completo (ruff + mypy + format + lint-imports + pytest, cobertura 94.75%) pasa limpio.
 
+**Advertencia sobre el 22/25: es un conteo local, no de CI.** El job `verificacion` nunca había
+corrido `mypy --strict` -- ni sobre 22 archivos ni sobre ningún otro número -- porque ese era
+exactamente el bug que este ADR cierra. El "22" no tiene ninguna corrida de CI contra la cual
+compararse; es el resultado de invocar `mypy --strict src` a mano, en esta máquina, antes del fix.
+El número de referencia real es el que produzca la **primera** corrida de Actions con
+`gauntlet-ci` ya en el workflow -- ver "Verificación en CI real" más abajo.
+
+## Verificación en CI real (no solo local)
+
+Correr `gauntlet-fast`/`gauntlet-ci` en esta máquina confirma que las recetas están bien escritas,
+pero no confirma que el workflow las invoque bien dentro de GitHub Actions -- son cosas distintas,
+y este repo nunca había tenido un PR donde `verificacion` corriera `ruff`/`mypy` de verdad. Este
+commit se llevó a un PR (no a un push directo a `main`) precisamente para disparar el evento
+`pull_request` del workflow y obtener esa corrida real, en vez de asumir que el YAML hace lo que
+el comentario dice.
+
 ## Decisión
 
 1. Se portan los dos fixes (pathspec en `gauntlet-fast`/`mutation-diff`, recipe `gauntlet-ci` +
@@ -137,9 +158,9 @@ completo (ruff + mypy + format + lint-imports + pytest, cobertura 94.75%) pasa l
    arreglar el pathspec en sí. Verificar que `just mutation-diff` (ahora con el pathspec
    arreglado) reproduzca ese mismo resultado end-to-end queda como deuda separada, anotada en
    `AGENTS.md`, no resuelta aquí.
-4. Este repo no tiene, y no va a tener mientras no se regenere desde el template, vínculo con
-   Copier — cualquier fix futuro de `gauntlet-template` que deba llegar aquí se porta a mano,
-   leyendo el `justfile`/workflow de origen, igual que esta vez.
+4. Cualquier fix futuro de `gauntlet-template` que deba llegar aquí se porta a mano, leyendo el
+   `justfile`/workflow de origen, igual que esta vez -- ver ADR-0004 para el porqué completo de
+   por qué `copier update` no es una alternativa, no repetido aquí.
 
 ## Consecuencias
 
@@ -148,6 +169,8 @@ completo (ruff + mypy + format + lint-imports + pytest, cobertura 94.75%) pasa l
 - Cualquier archivo `.py` nuevo que se agregue directo en `src/covid_analytics/` (sin subpaquete)
   ya queda cubierto por `gauntlet-fast`/`mutation-diff`/`gauntlet-ci` — el punto ciego que motivó
   ADR-0003 no puede repetirse para archivos nuevos.
-- El job `verificacion` de CI (`.github/workflows/guantelete.yml`) corre `ruff check`/
-  `mypy --strict` sobre el árbol completo en cada push/PR a partir de este commit — antes de
-  esta ADR, ese job nunca los había corrido, para ningún archivo, desde que existe el workflow.
+- El job `verificacion` de CI (`.github/workflows/guantelete.yml`) queda apuntado a `gauntlet-ci`
+  a partir de este commit -- antes de esta ADR, ese job nunca había corrido `ruff`/`mypy`, para
+  ningún archivo, desde que existe el workflow. Confirmar que efectivamente corre así dentro de
+  Actions (no solo que el YAML lo dice) es la corrida de CI real de este PR -- ver "Verificación
+  en CI real" arriba para el resultado.
