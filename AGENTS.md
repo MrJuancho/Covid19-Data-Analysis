@@ -160,6 +160,17 @@ idéntico al original, no solo "difícil de matar") y documentados con
 
 ## Deuda conocida (anotada, no resuelta aquí)
 
+- **Este repo no tiene vínculo con Copier** — no existe `.copier-answers.yml`, y no va a
+  existir mientras no se regenere desde `gauntlet-template` (no planeado). `copier update` no
+  aplica aquí: no busques esa vía para traer un fix desde `gauntlet-template`. El mecanismo es
+  portar a mano el `justfile`/workflow de origen, adaptando nombres, como en
+  [`docs/adr/0004-port-manual-del-fix-de-pathspec-y-ci-del-guantelete.md`](docs/adr/0004-port-manual-del-fix-de-pathspec-y-ci-del-guantelete.md).
+- **Verificar `just mutation-diff` end-to-end tras el fix de pathspec de ADR-0004** — el
+  pathspec ya está arreglado (ver ADR-0004), pero esa verificación se hizo corriendo
+  `ruff check`/`mypy --strict`/mutation testing por invocación directa (ADR-0003), no llamando
+  a `just mutation-diff` con el pathspec ya corregido de punta a punta. No se espera que cambie
+  nada (el fix es idéntico en espíritu al de `gauntlet-fast`, ya verificado), pero queda como
+  confirmación pendiente, no repetida en esta sesión.
 - **57 mutantes sin matar en `quality/gates.py`** — el módulo tiene 8 tests
   unitarios pero no property tests; encontrado corriendo `just
   mutation-diff` contra un diff real, no es una estimación.
