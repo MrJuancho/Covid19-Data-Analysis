@@ -140,9 +140,30 @@ El número de referencia real es el que produzca la **primera** corrida de Actio
 Correr `gauntlet-fast`/`gauntlet-ci` en esta máquina confirma que las recetas están bien escritas,
 pero no confirma que el workflow las invoque bien dentro de GitHub Actions -- son cosas distintas,
 y este repo nunca había tenido un PR donde `verificacion` corriera `ruff`/`mypy` de verdad. Este
-commit se llevó a un PR (no a un push directo a `main`) precisamente para disparar el evento
-`pull_request` del workflow y obtener esa corrida real, en vez de asumir que el YAML hace lo que
-el comentario dice.
+commit se llevó al [PR #4](https://github.com/MrJuancho/Covid19-Data-Analysis/pull/4) (no a un
+push directo a `main`) precisamente para disparar el evento `pull_request` del workflow y
+obtener esa corrida real, en vez de asumir que el YAML hace lo que el comentario dice.
+
+**Resultado, run [33303354864](https://github.com/MrJuancho/Covid19-Data-Analysis/actions/runs/33303354864), job `verificacion`, 2026-08-30T09:10Z (log literal, no resumido):**
+
+```
+uv run ruff check src tests
+All checks passed!
+uv run mypy --strict src
+Success: no issues found in 25 source files
+...
+Contracts: 2 kept, 0 broken.
+uv run pytest tests/unit tests/integration tests/property --cov=src --cov-fail-under=90
+...
+Required test coverage of 90% reached. Total coverage: 94.75%
+206 passed, 2 xfailed, 2 warnings in 25.89s
+```
+
+Idéntico al resultado local (25 archivos, 206 tests, 94.75%) -- **el "25" ya no es un número
+local sin contraparte de CI, es el número de la primera corrida real de Actions con
+`gauntlet-ci` en el workflow.** Los cuatro jobs (`doctor`, `verificacion`, `mutacion`, `holdout`)
+pasaron en verde en esa misma corrida. Esto cierra la pregunta abierta de la sección anterior: no
+hubo un "22 de CI" nunca -- el primer número de CI que existió para estos archivos es este 25.
 
 ## Decisión
 
@@ -169,8 +190,7 @@ el comentario dice.
 - Cualquier archivo `.py` nuevo que se agregue directo en `src/covid_analytics/` (sin subpaquete)
   ya queda cubierto por `gauntlet-fast`/`mutation-diff`/`gauntlet-ci` — el punto ciego que motivó
   ADR-0003 no puede repetirse para archivos nuevos.
-- El job `verificacion` de CI (`.github/workflows/guantelete.yml`) queda apuntado a `gauntlet-ci`
-  a partir de este commit -- antes de esta ADR, ese job nunca había corrido `ruff`/`mypy`, para
-  ningún archivo, desde que existe el workflow. Confirmar que efectivamente corre así dentro de
-  Actions (no solo que el YAML lo dice) es la corrida de CI real de este PR -- ver "Verificación
-  en CI real" arriba para el resultado.
+- El job `verificacion` de CI (`.github/workflows/guantelete.yml`) corre `ruff check`/
+  `mypy --strict` sobre el árbol completo a partir de este commit -- confirmado con una corrida
+  real de Actions (PR #4, run 33303354864), no solo con la lectura del YAML. Antes de esta ADR,
+  ese job nunca los había corrido, para ningún archivo, desde que existe el workflow.
